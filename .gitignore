@@ -106,3 +106,4 @@ dist
 mongodb.yml
 *.code-workspace
 .vscode/launch.json
+.github/copilot-instructions.md

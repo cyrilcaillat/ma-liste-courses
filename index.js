@@ -117,9 +117,7 @@ bot.command('add', async (ctx) => {
                 await new Promise((resolve) => addTodo(ctx, text, resolve));
                 await findAllTodosByUser(ctx, 'text', ctx.i18n.t('added') + ' ' + text);
             } else {
-                await ctx.reply(ctx.i18n.t('addWhat'), {
-                    ...Markup.forceReply(),
-                    disable_notification: true,
+                await askForReply(ctx, ctx.i18n.t('addWhat'), {
                     reply_parameters: { message_id: ctx.message.message_id },
                 }).catch((e) => console.log('reply addWhat', e.message));
                 setUserModeAdd(ctx, true);
@@ -216,9 +214,7 @@ bot.command('newlist', async (ctx) => {
     if (arg.length === 0) {
         // Pas d'argument : on attend le nom dans le prochain message
         setUserModeNewList(ctx, true);
-        await ctx.reply('Nom de la nouvelle liste ? (lettres, chiffres, _ - max 30)', {
-            ...Markup.forceReply(),
-            disable_notification: true,
+        await askForReply(ctx, 'Nom de la nouvelle liste ? (lettres, chiffres, _ - max 30)', {
             reply_parameters: { message_id: ctx.message.message_id },
         }).catch((e) => console.log('reply newlist prompt', e.message));
         return;
@@ -238,9 +234,7 @@ bot.command('dellist', async (ctx) => {
     const arg = ctx.message.text.replace(/^\/dellist(?:@\S+)?\s*/, '').trim();
     if (arg.length === 0) {
         setUserModeDelList(ctx, true);
-        await ctx.reply('Nom de la liste à supprimer ?', {
-            ...Markup.forceReply(),
-            disable_notification: true,
+        await askForReply(ctx, 'Nom de la liste à supprimer ?', {
             reply_parameters: { message_id: ctx.message.message_id },
         }).catch((e) => console.log('reply dellist prompt', e.message));
         return;
@@ -262,9 +256,7 @@ bot.command('rename', async (ctx) => {
         const user = getUserSession(ctx);
         user.modeRename = 'from';
         user.renameFrom = null;
-        await ctx.reply('Nom de la liste à renommer ?', {
-            ...Markup.forceReply(),
-            disable_notification: true,
+        await askForReply(ctx, 'Nom de la liste à renommer ?', {
             reply_parameters: { message_id: ctx.message.message_id },
         }).catch((e) => console.log('reply rename prompt', e.message));
         return;
@@ -275,9 +267,7 @@ bot.command('rename', async (ctx) => {
         const user = getUserSession(ctx);
         user.modeRename = 'to';
         user.renameFrom = from;
-        await ctx.reply(`Nouveau nom pour "${from}" ?`, {
-            ...Markup.forceReply(),
-            disable_notification: true,
+        await askForReply(ctx, `Nouveau nom pour "${from}" ?`, {
             reply_parameters: { message_id: ctx.message.message_id },
         }).catch((e) => console.log('reply rename prompt2', e.message));
         return;
@@ -317,10 +307,7 @@ bot.on('callback_query', async (ctx) => {
         if (id === 'nl:') {
             if (!(await denyIfNotAdmin(ctx))) return;
             setUserModeNewList(ctx, true);
-            await ctx.reply('Nom de la nouvelle liste ? (lettres, chiffres, _ - max 30)', {
-                ...Markup.forceReply(),
-                disable_notification: true,
-            }).catch(() => {});
+            await askForReply(ctx, 'Nom de la nouvelle liste ? (lettres, chiffres, _ - max 30)').catch(() => {});
             return;
         }
         // Renommer depuis /lists (préfixe 'r:')
@@ -330,10 +317,7 @@ bot.on('callback_query', async (ctx) => {
             const user = getUserSession(ctx);
             user.modeRename = 'to';
             user.renameFrom = from;
-            await ctx.reply(`Nouveau nom pour « ${from} » ?`, {
-                ...Markup.forceReply(),
-                disable_notification: true,
-            }).catch(() => {});
+            await askForReply(ctx, `Nouveau nom pour « ${from} » ?`).catch(() => {});
             return;
         }
         // Supprimer depuis /lists (préfixe 'd:')
@@ -394,6 +378,9 @@ bot.on('text', async (ctx) => {
                 text = text.substring(text.indexOf(' ') + 1);
             else text = '';
         }
+        if (text.length > 0 && (isUserModeAdd(ctx) || isUserModeNewList(ctx) || isUserModeDelList(ctx) || getUserSession(ctx).modeRename)) {
+            await closePrompt(ctx);
+        }
         if (text.length > 0 && isUserModeNewList(ctx)) {
             const name = normalizeListName(text);
             setUserModeNewList(ctx, false);
@@ -418,9 +405,7 @@ bot.on('text', async (ctx) => {
             }
             userSess.modeRename = 'to';
             userSess.renameFrom = from;
-            await ctx.reply(`Nouveau nom pour "${from}" ?`, {
-                ...Markup.forceReply(),
-                disable_notification: true,
+            await askForReply(ctx, `Nouveau nom pour "${from}" ?`, {
                 reply_parameters: { message_id: ctx.message.message_id },
             }).catch(() => {});
             return;
@@ -747,6 +732,23 @@ function isUserModeDelList(ctx) {
 function setUserModeDelList(ctx, value) {
     var user = getUserSession(ctx);
     user.modeDelList = value;
+}
+/**
+ * Pose une question qui attend une réponse, et la mémorise.
+ */
+async function askForReply(ctx, question, extra = {}) {
+    await closePrompt(ctx);
+    const prompt = await ctx.reply(question, { ...Markup.forceReply(), disable_notification: true, ...extra });
+    getUserSession(ctx).promptMessageId = prompt.message_id;
+}
+/**
+ * Supprime la question : Telegram quitte alors le mode réponse.
+ */
+async function closePrompt(ctx) {
+    const user = getUserSession(ctx);
+    if (!user.promptMessageId) return;
+    await ctx.deleteMessage(user.promptMessageId).catch((e) => console.log('delete prompt', e.message));
+    user.promptMessageId = null;
 }
 /**
  * Effectue la suppression d'une liste et notifie l'utilisateur.
