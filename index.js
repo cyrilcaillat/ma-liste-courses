@@ -384,7 +384,7 @@ bot.on('text', async (ctx) => {
         if (text.length > 0 && isUserModeNewList(ctx)) {
             const name = normalizeListName(text);
             setUserModeNewList(ctx, false);
-            if (!name) return ctx.reply('Nom invalide. Utilisez lettres, chiffres, _ - (max 30)').catch(() => {});
+            if (!name) return ctx.reply('Nom invalide. Utilisez lettres, chiffres, _ - (max 30)', Markup.removeKeyboard()).catch(() => {});
             await setCurrentList(ctx.chat.id, name);
             await findAllTodosByUser(ctx, 'text', `✨ Nouvelle liste active : ${name}`);
             return;
@@ -392,7 +392,7 @@ bot.on('text', async (ctx) => {
         if (text.length > 0 && isUserModeDelList(ctx)) {
             setUserModeDelList(ctx, false);
             const name = normalizeListName(text);
-            if (!name) return ctx.reply('Nom invalide').catch(() => {});
+            if (!name) return ctx.reply('Nom invalide', Markup.removeKeyboard()).catch(() => {});
             await doDelList(ctx, name);
             return;
         }
@@ -401,7 +401,7 @@ bot.on('text', async (ctx) => {
             const from = normalizeListName(text);
             if (!from) {
                 userSess.modeRename = false;
-                return ctx.reply('Nom invalide').catch(() => {});
+                return ctx.reply('Nom invalide', Markup.removeKeyboard()).catch(() => {});
             }
             userSess.modeRename = 'to';
             userSess.renameFrom = from;
@@ -415,7 +415,7 @@ bot.on('text', async (ctx) => {
             const from = userSess.renameFrom;
             userSess.modeRename = false;
             userSess.renameFrom = null;
-            if (!to || !from) return ctx.reply('Nom invalide').catch(() => {});
+            if (!to || !from) return ctx.reply('Nom invalide', Markup.removeKeyboard()).catch(() => {});
             await doRename(ctx, from, to);
             return;
         }
@@ -427,7 +427,7 @@ bot.on('text', async (ctx) => {
         if (isUserModeDeleteAll(ctx) && (text.toLowerCase() == 'y' || text.toLowerCase() == 'o')) {
             const listName = await getCurrentList(ctx.chat.id);
             await Todo.deleteMany({ chatId: ctx.chat.id, listName });
-            await ctx.reply(ctx.from.first_name + ' ' + ctx.from.last_name + ' ' + ctx.i18n.t('deleteAllReturn')).catch((e) => console.log('reply delall', e.message));
+            await ctx.reply(ctx.from.first_name + ' ' + ctx.from.last_name + ' ' + ctx.i18n.t('deleteAllReturn'), Markup.removeKeyboard()).catch((e) => console.log('reply delall', e.message));
             razUserSession(getUserSession(ctx));
         }
     } catch (e) {
@@ -469,7 +469,8 @@ async function findAllTodosByUser(ctx, sort, title) {
         console.log("findAllTodosByUser", sort, title);
         if (sort != "date") sort = "text";
         const listName = await getCurrentList(ctx.chat.id);
-        if (title !== cmdList && typeof title !== 'undefined' && title.length > 0) ctx.reply(title).catch((e) => console.log('reply title', e.message));
+        // remove_keyboard fait quitter à Telegram le mode réponse
+        if (title !== cmdList && typeof title !== 'undefined' && title.length > 0) ctx.reply(title, Markup.removeKeyboard()).catch((e) => console.log('reply title', e.message));
         const query = { "chatId": ctx.chat.id, listName };
         const cursor = Todo.find(query).sort(sort).collation({
             locale: "en",
@@ -758,14 +759,14 @@ async function doDelList(ctx, name) {
     await forgetList(ctx.chat.id, name);
     const current = await getCurrentList(ctx.chat.id);
     if (current === name) await setCurrentList(ctx.chat.id, 'default');
-    await ctx.reply(`🗑️ Liste "${name}" supprimée (${result.deletedCount} produit(s))`).catch(() => {});
+    await ctx.reply(`🗑️ Liste "${name}" supprimée (${result.deletedCount} produit(s))`, Markup.removeKeyboard()).catch(() => {});
 }
 async function doRename(ctx, from, to) {
     const result = await Todo.updateMany({ chatId: ctx.chat.id, listName: from }, { $set: { listName: to } });
     await renameKnownList(ctx.chat.id, from, to);
     const current = await getCurrentList(ctx.chat.id);
     if (current === from) await setCurrentList(ctx.chat.id, to);
-    await ctx.reply(`✏️ ${from} → ${to} (${result.modifiedCount} produit(s))`).catch(() => {});
+    await ctx.reply(`✏️ ${from} → ${to} (${result.modifiedCount} produit(s))`, Markup.removeKeyboard()).catch(() => {});
 }
 /**
  * 
