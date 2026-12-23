@@ -128,7 +128,8 @@ bot.command('add', async (ctx) => {
                 const suggestions = await getSuggestions(ctx);
                 if (suggestions.length > 0) {
                     const rows = chunk(
-                        suggestions.map(s => Markup.button.callback(s, 'a:' + s.slice(0, 60))),
+                        // Boutons verts pour ne pas les confondre avec la liste de courses
+                        suggestions.map(s => ({ ...Markup.button.callback(s, 'a:' + s.slice(0, 60)), style: 'success' })),
                         buttonsByRow
                     );
                     await ctx.reply('🔁 ' + suggestions.length + ' suggestion(s)', Markup.inlineKeyboard(rows))
