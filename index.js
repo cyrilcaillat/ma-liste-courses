@@ -153,7 +153,7 @@ bot.command('list', async (ctx) => {
     const arg = ctx.message.text.replace(/^\/list(?:@\S+)?\s*/, '').trim();
     if (arg.length > 0) {
         const name = normalizeListName(arg);
-        if (!name) return ctx.reply('Nom invalide. Utilisez a-z 0-9 _ - (max 30)').catch(() => {});
+        if (!name) return ctx.reply('Nom invalide. Utilisez lettres, chiffres, _ - (max 30)').catch(() => {});
         const exists = await Todo.exists({ chatId: ctx.chat.id, listName: name });
         if (!exists) return ctx.reply(`Liste "${name}" inconnue. Utilisez /newlist ${name} pour la créer.`).catch(() => {});
         await setCurrentList(ctx.chat.id, name);
@@ -215,7 +215,7 @@ bot.command('newlist', async (ctx) => {
     if (arg.length === 0) {
         // Pas d'argument : on attend le nom dans le prochain message
         setUserModeNewList(ctx, true);
-        await ctx.reply('Nom de la nouvelle liste ? (a-z 0-9 _ - max 30)', {
+        await ctx.reply('Nom de la nouvelle liste ? (lettres, chiffres, _ - max 30)', {
             ...Markup.forceReply(),
             disable_notification: true,
             reply_parameters: { message_id: ctx.message.message_id },
@@ -223,7 +223,7 @@ bot.command('newlist', async (ctx) => {
         return;
     }
     const name = normalizeListName(arg);
-    if (!name) return ctx.reply('Nom invalide. Utilisez a-z 0-9 _ - (max 30)').catch(() => {});
+    if (!name) return ctx.reply('Nom invalide. Utilisez lettres, chiffres, _ - (max 30)').catch(() => {});
     await setCurrentList(ctx.chat.id, name);
     await findAllTodosByUser(ctx, 'text', `✨ Nouvelle liste active : ${name}`);
 });
@@ -316,7 +316,7 @@ bot.on('callback_query', async (ctx) => {
         if (id === 'nl:') {
             if (!(await denyIfNotAdmin(ctx))) return;
             setUserModeNewList(ctx, true);
-            await ctx.reply('Nom de la nouvelle liste ? (a-z 0-9 _ - max 30)', {
+            await ctx.reply('Nom de la nouvelle liste ? (lettres, chiffres, _ - max 30)', {
                 ...Markup.forceReply(),
                 disable_notification: true,
             }).catch(() => {});
@@ -396,7 +396,7 @@ bot.on('text', async (ctx) => {
         if (text.length > 0 && isUserModeNewList(ctx)) {
             const name = normalizeListName(text);
             setUserModeNewList(ctx, false);
-            if (!name) return ctx.reply('Nom invalide. Utilisez a-z 0-9 _ - (max 30)').catch(() => {});
+            if (!name) return ctx.reply('Nom invalide. Utilisez lettres, chiffres, _ - (max 30)').catch(() => {});
             await setCurrentList(ctx.chat.id, name);
             await findAllTodosByUser(ctx, 'text', `✨ Nouvelle liste active : ${name}`);
             return;
@@ -669,12 +669,14 @@ async function renameKnownList(chatId, from, to) {
     await ChatState.updateOne({ chatId }, { $addToSet: { knownLists: to } });
 }
 /**
- * Valide et normalise un nom de liste : a-z 0-9 _ - (1-30).
+ * Valide et normalise un nom de liste : lettres (accents compris), 0-9 _ - (1-30).
  */
 function normalizeListName(raw) {
     if (typeof raw !== 'string') return null;
-    const s = raw.trim().toLowerCase();
-    if (!/^[a-z0-9_-]{1,30}$/.test(s)) return null;
+    // NFC : certains claviers envoient la lettre et l'accent séparément
+    const s = raw.normalize('NFC').trim().toLowerCase();
+    // Lettres de 2 octets max en UTF-8, pour tenir dans callback_data (64 octets)
+    if (!/^[a-z0-9_à-öø-ÿœ-]{1,30}$/.test(s)) return null;
     return s;
 }
 function escapeHtml(raw) {

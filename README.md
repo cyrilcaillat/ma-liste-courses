@@ -26,7 +26,7 @@ Bot Telegram en Node.js (Telegraf v4) qui gère des listes de courses partagées
 | `/rename <ancien> <nouveau>` | Renomme une liste |
 | `/delall` | Vide la liste active (avec confirmation `o`/`y`) |
 
-Nom de liste valide : `a-z 0-9 _ -`, max 30 caractères, lowercase auto.
+Nom de liste valide : lettres (accents compris), chiffres, `_` et `-`, max 30 caractères, lowercase auto.
 
 ### Cocher / décocher un produit
 Cliquer sur un bouton produit le **coche** (✓) au lieu de le supprimer. La liste affiche alors deux sections :
